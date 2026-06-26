@@ -1,0 +1,306 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visual QA — 图片问答实验室</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,200..1000;1,9..40,200..1000&family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0d0d;--surface:#161616;--surface-hover:#1e1e1e;--border:#252525;--accent:#e8a850;--accent-dim:#b8813a;--text:#e0d6c8;--text-dim:#8a8078;--text-muted:#5c5550;--danger:#c44b4b;--radius:8px;--radius-lg:14px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;overflow:hidden;display:flex}
+body::before{content:'';position:fixed;inset:0;opacity:.03;pointer-events:none;z-index:9999;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.app{display:flex;width:100%;height:100vh}
+.image-panel{flex:1 1 55%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;border-right:1px solid var(--border);position:relative;overflow:hidden}
+.image-panel::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(232,168,80,.04) 0%,transparent 70%);pointer-events:none}
+.upload-zone{width:100%;max-width:520px;min-height:280px;border:2px dashed var(--border);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;cursor:pointer;transition:all .3s ease;position:relative;z-index:1;background:var(--surface)}
+.upload-zone:hover,.upload-zone.drag-over{border-color:var(--accent);background:var(--surface-hover);box-shadow:0 0 60px rgba(232,168,80,.06)}
+.upload-zone.drag-over{border-style:solid;transform:scale(1.01)}
+.upload-icon{width:56px;height:56px;border:2px solid var(--text-dim);border-radius:50%;display:flex;align-items:center;justify-content:center;transition:all .3s ease}
+.upload-zone:hover .upload-icon{border-color:var(--accent);background:rgba(232,168,80,.08)}
+.upload-icon svg{width:24px;height:24px;stroke:var(--text-dim);transition:stroke .3s}
+.upload-zone:hover .upload-icon svg{stroke:var(--accent)}
+.upload-title{font-family:'DM Serif Display',Georgia,serif;font-size:21px;color:var(--text);letter-spacing:.02em}
+.upload-subtitle{font-size:13px;color:var(--text-dim);font-weight:400;letter-spacing:.04em;text-transform:uppercase}
+.upload-formats{font-size:11px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;margin-top:4px}
+.image-preview-wrap{max-width:100%;max-height:70vh;position:relative;z-index:1;border-radius:var(--radius-lg);overflow:hidden;box-shadow:0 8px 40px rgba(0,0,0,.5);border:1px solid var(--border)}
+.image-preview-wrap img{display:block;max-width:100%;max-height:70vh;object-fit:contain}
+.image-actions{display:flex;gap:12px;margin-top:16px;z-index:1}
+.btn{font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;padding:10px 20px;border-radius:var(--radius);cursor:pointer;transition:all .2s ease;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);letter-spacing:.03em}
+.btn:hover{background:var(--surface-hover);border-color:var(--text-muted);color:var(--text)}
+.btn-accent{background:var(--accent);color:#0d0d0d;border-color:var(--accent);font-weight:600}
+.btn-accent:hover{background:var(--accent-dim);border-color:var(--accent-dim);color:#0d0d0d}
+.btn-danger{border-color:transparent;color:var(--text-muted)}
+.btn-danger:hover{color:var(--danger);border-color:rgba(196,75,75,.3)}
+.chat-panel{flex:0 0 420px;width:420px;display:flex;flex-direction:column;background:var(--surface)}
+.chat-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.chat-header h2{font-family:'DM Serif Display',Georgia,serif;font-size:18px;font-weight:400;color:var(--text);letter-spacing:.02em}
+.status{width:8px;height:8px;border-radius:50%;background:var(--text-muted)}
+.status.connected{background:#6bb86b;box-shadow:0 0 8px rgba(107,184,107,.4)}
+.status.thinking{background:var(--accent);box-shadow:0 0 8px rgba(232,168,80,.5);animation:pulse 1.2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.chat-messages{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
+.chat-messages::-webkit-scrollbar{width:4px}
+.chat-messages::-webkit-scrollbar-track{background:transparent}
+.chat-messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.chat-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-muted);text-align:center;gap:12px;padding:40px}
+.chat-empty .empty-icon{font-size:40px;opacity:.5;margin-bottom:8px}
+.chat-empty p{font-size:14px;line-height:1.6}
+.message{max-width:88%;animation:fadeInUp .35s ease}
+.message.user{align-self:flex-end}
+.message.assistant{align-self:flex-start}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.message .bubble{padding:12px 16px;border-radius:var(--radius-lg);line-height:1.6;font-size:14px}
+.message.user .bubble{background:rgba(232,168,80,.12);border:1px solid rgba(232,168,80,.2);border-radius:var(--radius-lg) var(--radius-lg) 4px var(--radius-lg);color:var(--text)}
+.message.assistant .bubble{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px}
+.message .bubble p{margin:0 0 8px}
+.message .bubble p:last-child{margin-bottom:0}
+.message .bubble code{font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(232,168,80,.1);padding:2px 6px;border-radius:3px;color:var(--accent)}
+.message .bubble pre{font-family:'JetBrains Mono',monospace;font-size:12px;background:rgba(0,0,0,.3);padding:12px;border-radius:var(--radius);overflow-x:auto;margin:8px 0;border:1px solid var(--border)}
+.message .bubble pre code{background:none;padding:0}
+.message .bubble ul,.message .bubble ol{padding-left:20px;margin:4px 0}
+.typing-indicator{display:flex;gap:4px;padding:12px 16px}
+.typing-indicator span{width:6px;height:6px;border-radius:50%;background:var(--text-muted);animation:bounce 1.2s infinite}
+.typing-indicator span:nth-child(2){animation-delay:.15s}
+.typing-indicator span:nth-child(3){animation-delay:.3s}
+@keyframes bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-8px)}}
+.chat-input-area{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;align-items:flex-end}
+.chat-input-area textarea{flex:1;resize:none;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;padding:10px 14px;line-height:1.5;max-height:120px;transition:border-color .2s ease;outline:none}
+.chat-input-area textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,168,80,.06)}
+.chat-input-area textarea::placeholder{color:var(--text-muted)}
+.send-btn{flex-shrink:0;width:42px;height:42px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s ease}
+.send-btn:hover:not(:disabled){background:var(--accent);border-color:var(--accent);color:#0d0d0d}
+.send-btn:disabled{opacity:.35;cursor:not-allowed}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(4px);animation:fadeIn .2s ease}
+.modal-overlay.show{display:flex}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:28px;width:400px;max-width:90vw}
+.modal h3{font-family:'DM Serif Display',Georgia,serif;font-size:20px;font-weight:400;margin-bottom:20px;letter-spacing:.02em}
+.modal label{display:block;font-size:12px;color:var(--text-dim);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em}
+.modal select,.modal input{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:13px;margin-bottom:16px;outline:none;transition:border-color .2s}
+.modal select{font-family:'DM Sans',sans-serif;cursor:pointer}
+.modal input{font-family:'JetBrains Mono',monospace}
+.modal select:focus,.modal input:focus{border-color:var(--accent)}
+.modal .hint{font-size:11px;color:var(--text-muted);margin:-10px 0 16px}
+.modal .hint a{color:var(--accent)}
+.modal .btn-row{display:flex;gap:10px;justify-content:flex-end}
+.settings-btn{position:fixed;bottom:24px;left:24px;width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:50;transition:all .2s ease;opacity:.6}
+.settings-btn:hover{opacity:1;border-color:var(--accent);color:var(--accent)}
+@media(max-width:860px){.app{flex-direction:column}.image-panel{flex:0 0 auto;min-height:280px;padding:20px;border-right:none;border-bottom:1px solid var(--border)}.upload-zone{min-height:180px}.chat-panel{flex:1;width:100%}.settings-btn{bottom:16px;left:16px}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="image-panel" id="imagePanel">
+<div class="upload-zone" id="uploadZone">
+<div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+<div class="upload-title">拖放图片至此</div>
+<div class="upload-subtitle">或点击选择文件</div>
+<div class="upload-formats">PNG · JPG · GIF · WEBP ≤ 20MB</div>
+<input type="file" id="fileInput" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+</div>
+<div class="image-preview-wrap" id="imagePreview" style="display:none"><img id="previewImg" src="" alt="Preview"></div>
+<div class="image-actions" id="imageActions" style="display:none">
+<button class="btn" id="changeImageBtn">更换图片</button>
+<button class="btn btn-danger" id="clearImageBtn">清除</button>
+</div>
+</div>
+<div class="chat-panel">
+<div class="chat-header"><h2>对话</h2><div class="status" id="statusDot" title="未连接 API"></div></div>
+<div class="chat-messages" id="chatMessages">
+<div class="chat-empty" id="chatEmpty">
+<div class="empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></div>
+<p>上传一张图片，<br>然后在右侧提问</p>
+</div>
+</div>
+<div class="chat-input-area">
+<textarea id="chatInput" placeholder="请先上传图片" rows="1" disabled></textarea>
+<button class="send-btn" id="sendBtn" disabled title="发送"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
+</div>
+</div>
+</div>
+<button class="settings-btn" id="settingsBtn" title="API 设置"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+<div class="modal-overlay" id="settingsModal">
+<div class="modal">
+<h3>API 设置</h3>
+<label>模型选择</label>
+<select id="modelSelect">
+<option value="qwen">通义千问 VL（阿里百炼 · 免费额度）</option>
+<option value="siliconflow">硅基流动（免费额度 · Qwen2.5-VL）</option>
+<option value="deepseek">DeepSeek V3（付费 · 仅文本）</option>
+</select>
+<label>API Key</label>
+<input type="password" id="apiKeyInput" placeholder="粘贴 API Key...">
+<div class="hint" id="apiHint"></div>
+<div class="btn-row">
+<button class="btn" id="cancelSettingsBtn">取消</button>
+<button class="btn btn-accent" id="saveSettingsBtn">保存</button>
+</div>
+</div>
+</div>
+<script>
+(function(){
+var Q=function(id){return document.getElementById(id)};
+var uploadZone=Q('uploadZone'),fileInput=Q('fileInput'),imagePreview=Q('imagePreview'),previewImg=Q('previewImg');
+var imageActions=Q('imageActions'),chatMessages=Q('chatMessages'),chatEmpty=Q('chatEmpty');
+var chatInput=Q('chatInput'),sendBtn=Q('sendBtn'),statusDot=Q('statusDot');
+var settingsBtn=Q('settingsBtn'),settingsModal=Q('settingsModal'),apiKeyInput=Q('apiKeyInput'),modelSelect=Q('modelSelect');
+
+var curB64=null,curMime=null,conv=[];
+
+var MODEL={
+qwen:{url:'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',model:'qwen-vl-plus',name:'通义千问'},
+siliconflow:{url:'https://api.siliconflow.cn/v1/chat/completions',model:'Qwen/Qwen2.5-VL-7B-Instruct',name:'硅基流动'},
+deepseek:{url:'https://api.deepseek.com/v1/chat/completions',model:'deepseek-chat',name:'DeepSeek',noImg:true}
+};
+
+function K(k){return (localStorage.getItem(k)||'').trim()}
+function S(k,v){localStorage.setItem(k,v)}
+
+var model=K('picqa_model')||'qwen';
+var key=K('picqa_key')||'';
+modelSelect.value=model;
+apiKeyInput.value=key;
+if(key){statusDot.className='status connected';statusDot.title='API 已配置'}
+updateHint();
+
+function updateHint(){
+var h={qwen:'免费 100万tokens/月 · <a href="https://bailian.console.aliyun.com/" target="_blank" style="color:var(--accent)">bailian.console.aliyun.com</a> → 开通 qwen-vl-plus → API-KEY',
+siliconflow:'注册送额度 · <a href="https://cloud.siliconflow.cn/" target="_blank" style="color:var(--accent)">cloud.siliconflow.cn</a> → API密钥',
+deepseek:'付费 · <a href="https://platform.deepseek.com/api_keys" target="_blank" style="color:var(--accent)">platform.deepseek.com</a>（不支持图片）'};
+Q('apiHint').innerHTML=h[modelSelect.value]||'';
+}
+
+function encodeImg(file){
+return new Promise(function(ok,no){
+var r=new FileReader();
+r.onload=function(){var b=r.result.split(',')[1];ok({b64:b,mime:file.type})};
+r.onerror=no;r.readAsDataURL(file);
+});
+}
+
+function showImg(file){
+previewImg.src=URL.createObjectURL(file);
+uploadZone.style.display='none';imagePreview.style.display='block';imageActions.style.display='flex';
+chatInput.disabled=false;sendBtn.disabled=false;
+chatInput.placeholder='就这张图片提问...';chatInput.focus();
+}
+
+function clearImg(){
+if(previewImg.src)URL.revokeObjectURL(previewImg.src);
+curB64=null;curMime=null;conv=[];
+uploadZone.style.display='';imagePreview.style.display='none';imageActions.style.display='none';
+chatInput.disabled=true;sendBtn.disabled=true;chatInput.placeholder='请先上传图片';chatInput.value='';
+chatMessages.querySelectorAll('.message,.typing-message').forEach(function(m){m.remove()});
+chatEmpty.style.display='';
+}
+
+function addMsg(role,content){
+chatEmpty.style.display='none';
+var d=document.createElement('div');d.className='message '+role;
+var b=document.createElement('div');b.className='bubble';b.innerHTML=md(content);
+d.appendChild(b);chatMessages.appendChild(d);chatMessages.scrollTop=chatMessages.scrollHeight;
+return d;
+}
+
+function typing(){
+chatEmpty.style.display='none';
+var d=document.createElement('div');d.className='message assistant typing-message';
+var b=document.createElement('div');b.className='bubble';
+b.innerHTML='<div class="typing-indicator"><span></span><span></span><span></span></div>';
+d.appendChild(b);chatMessages.appendChild(d);chatMessages.scrollTop=chatMessages.scrollHeight;
+return d;
+}
+
+function rmTyping(){var t=chatMessages.querySelector('.typing-message');if(t)t.remove()}
+
+function md(t){
+var h=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+h=h.replace(/```(\w*)\n([\s\S]*?)```/g,'<pre><code>$2</code></pre>');
+h=h.replace(/`([^`]+)`/g,'<code>$1</code>');
+h=h.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+h=h.replace(/\*([^*]+)\*/g,'<em>$1</em>');
+h=h.replace(/^- (.+)$/gm,'<li>$1</li>');
+h=h.replace(/((?:<li>.*<\/li>\n?)+)/g,'<ul>$1</ul>');
+return h.split(/\n\n+/).map(function(p){p=p.trim();if(!p)return'';if(p.startsWith('<ul>')||p.startsWith('<pre>'))return p;return'<p>'+p.replace(/\n/g,'<br>')+'</p>'}).join('');
+}
+
+async function callAPI(question){
+var m=K('picqa_model')||'qwen';
+var k=K('picqa_key')||'';
+if(!k)throw new Error('请先设置 API Key');
+
+var cfg=MODEL[m];
+var sys={role:'system',content:'你是一个视觉问答助手。请根据图片内容简洁准确地回答。使用中文回复。'};
+var uc=[];
+if(!cfg.noImg&&curB64){uc.push({type:'image_url',image_url:{url:'data:'+curMime+';base64,'+curB64}})}
+uc.push({type:'text',text:question});
+var msgs=[sys,{role:'user',content:uc}];
+if(conv.length>0){var r=conv.slice(-6);msgs.splice(1,0,...r)}
+
+var resp=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},
+body:JSON.stringify({model:cfg.model,messages:msgs,max_tokens:2048,temperature:0.7})});
+
+if(!resp.ok){var e=await resp.json().catch(function(){return{}});throw new Error(cfg.name+' 请求失败: '+(e.error?.message||'HTTP '+resp.status))}
+var d=await resp.json();
+var t=d.choices?.[0]?.message?.content;
+if(!t)throw new Error(cfg.name+' 未返回有效回复');
+return t;
+}
+
+async function sendMsg(){
+var q=chatInput.value.trim();
+if(!q||!curB64)return;
+if(!K('picqa_key')){openSettings();return}
+chatInput.disabled=true;sendBtn.disabled=true;statusDot.className='status thinking';
+addMsg('user',q);conv.push({role:'user',content:q});
+chatInput.value='';chatInput.style.height='auto';
+var ty=typing();
+try{var r=await callAPI(q);rmTyping();addMsg('assistant',r);conv.push({role:'assistant',content:r});statusDot.className='status connected'}
+catch(err){rmTyping();addMsg('assistant','⚠ '+err.message);statusDot.className='status'}
+chatInput.disabled=false;sendBtn.disabled=false;chatInput.focus();
+}
+
+function openSettings(){
+settingsModal.classList.add('show');
+modelSelect.value=K('picqa_model')||'qwen';
+apiKeyInput.value=K('picqa_key')||'';
+updateHint();apiKeyInput.focus();
+}
+function closeSettings(){settingsModal.classList.remove('show')}
+function saveSettings(){
+var k=apiKeyInput.value.trim(),m=modelSelect.value;
+S('picqa_model',m);S('picqa_key',k);
+if(k){statusDot.className='status connected';statusDot.title='API 已配置 ('+(MODEL[m]?.name||m)+')'}
+else{statusDot.className='status';statusDot.title='未连接 API'}
+closeSettings();
+}
+
+uploadZone.addEventListener('click',function(){fileInput.click()});
+fileInput.addEventListener('change',async function(e){
+var f=e.target.files[0];if(!f)return;
+if(f.size>20*1024*1024){alert('图片大小不能超过 20MB');return}
+var d=await encodeImg(f);curB64=d.b64;curMime=d.mime;conv=[];showImg(f);
+});
+uploadZone.addEventListener('dragover',function(e){e.preventDefault();uploadZone.classList.add('drag-over')});
+uploadZone.addEventListener('dragleave',function(){uploadZone.classList.remove('drag-over')});
+uploadZone.addEventListener('drop',async function(e){e.preventDefault();uploadZone.classList.remove('drag-over');var f=e.dataTransfer.files[0];if(!f||!f.type.startsWith('image/'))return;if(f.size>20*1024*1024){alert('图片大小不能超过 20MB');return}var d=await encodeImg(f);curB64=d.b64;curMime=d.mime;conv=[];showImg(f)});
+Q('imagePanel').addEventListener('dragover',function(e){e.preventDefault();uploadZone.classList.add('drag-over')});
+Q('imagePanel').addEventListener('drop',async function(e){e.preventDefault();uploadZone.classList.remove('drag-over');var f=e.dataTransfer.files[0];if(!f||!f.type.startsWith('image/'))return;if(f.size>20*1024*1024){alert('图片大小不能超过 20MB');return}var d=await encodeImg(f);curB64=d.b64;curMime=d.mime;conv=[];showImg(f)});
+Q('changeImageBtn').addEventListener('click',function(){fileInput.click()});
+Q('clearImageBtn').addEventListener('click',clearImg);
+sendBtn.addEventListener('click',sendMsg);
+chatInput.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}});
+chatInput.addEventListener('input',function(){chatInput.style.height='auto';chatInput.style.height=Math.min(chatInput.scrollHeight,120)+'px'});
+modelSelect.addEventListener('change',updateHint);
+settingsBtn.addEventListener('click',openSettings);
+Q('cancelSettingsBtn').addEventListener('click',closeSettings);
+Q('saveSettingsBtn').addEventListener('click',saveSettings);
+settingsModal.addEventListener('click',function(e){if(e.target===settingsModal)closeSettings()});
+document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key===','){e.preventDefault();openSettings()}});
+})();
+</script>
+</body>
+</html>
